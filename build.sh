@@ -7,7 +7,6 @@ CLANG_DIR="$WORKDIR/clang"
 AK3_DIR="$WORKDIR/AnyKernel3"
 DEFCONFIG="phoenix_defconfig"
 
-# Khai bao URL ngay trong Linux bash de tranh loi copy
 P="https"
 GH="$P://github.com"
 GH_RAW="$P://://githubusercontent.com"
@@ -34,7 +33,7 @@ git clone --depth=1 -b kernel-4.14 "$GL/simonpunk/susfs4ksu.git" "$WORKDIR/susfs
 cp "$WORKDIR/susfs4ksu/kernel_patches/fs/"* "$KERNEL_DIR/fs/"
 cp "$WORKDIR/susfs4ksu/kernel_patches/include/linux/"* "$KERNEL_DIR/include/linux/"
 patch -p1 --fuzz=3 < "$WORKDIR/susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch" || true
-patch -p1 --fuzz=3 < "$WORKDIR/patches/sukisu_susfs_4.14.patch" || true
+patch -p1 --fuzz=3 < "$WORKDIR/patches/sukisu_susfs_4.14.patch"
 
 echo ">>> 5. Dang cap nhat cau hinh defconfig..."
 CONFIG_FILE="arch/arm64/configs/$DEFCONFIG"
@@ -67,6 +66,8 @@ export SUBARCH=arm64
 make O=out ARCH=arm64 "$DEFCONFIG"
 make -j$(nproc --all) O=out \
     ARCH=arm64 \
+    LLVM=1 \
+    LLVM_IAS=1 \
     CC=clang \
     CLANG_TRIPLE=aarch64-linux-gnu- \
     CROSS_COMPILE=aarch64-linux-gnu- \
