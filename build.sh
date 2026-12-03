@@ -17,6 +17,8 @@ git clone --depth=1 -b phoenix-r-oss "$GH/MiCode/Xiaomi_Kernel_OpenSource.git" "
 
 echo ">>> 2. Dang tai Toolchain Proton Clang..."
 git clone --depth=1 "$GH/kdrag0n/proton-clang.git" "$CLANG_DIR"
+# Vo hieu hoa file as x86 trong clang/bin de Clang dung integrated-as hoac aarch64-linux-gnu-as
+rm -f "$CLANG_DIR/bin/as"
 
 echo ">>> 3. Dang tich hop SukiSU-Nova (nhanh builtin)..."
 cd "$KERNEL_DIR"
@@ -150,9 +152,8 @@ export SUBARCH=arm64
 make O=out ARCH=arm64 "$DEFCONFIG"
 make -j$(nproc --all) O=out \
     ARCH=arm64 \
-    LLVM=1 \
-    LLVM_IAS=1 \
-    CC=clang \
+    CC="clang -fintegrated-as" \
+    AS=llvm-as \
     CLANG_TRIPLE=aarch64-linux-gnu- \
     CROSS_COMPILE=aarch64-linux-gnu- \
     CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
