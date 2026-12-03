@@ -29,7 +29,7 @@ cp "$WORKDIR/susfs4ksu/kernel_patches/fs/"* "$KERNEL_DIR/fs/"
 cp "$WORKDIR/susfs4ksu/kernel_patches/include/linux/"* "$KERNEL_DIR/include/linux/"
 patch -p1 --fuzz=3 < "$WORKDIR/susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch" || true
 
-echo ">>> 4b. Dang gan Manual Hooks cho SukiSU va fix NR_CPUS bang Python..."
+echo ">>> 4b. Dang gan Manual Hooks va fix loi bien dich bang Python..."
 python3 - << 'PYEOF'
 import re
 
@@ -44,12 +44,20 @@ def inject(path, pattern, replacement, label):
         with open(path, 'w', encoding='utf-8') as f:
             f.write(new_content)
 
-# Fix loi Unsupported NR_CPUS for lb tracepoint trong include/trace/events/sched.h
+# Fix 1: Unsupported NR_CPUS for lb tracepoint trong include/trace/events/sched.h
 inject(
     "include/trace/events/sched.h",
     r'#error\s+"Unsupported NR_CPUS for lb tracepoint\."',
     '// #error "Unsupported NR_CPUS for lb tracepoint."',
     "fix_nr_cpus"
+)
+
+# Fix 2: Boc #ifdef CONFIG_NO_HZ_COMMON quanh nohz_flags trong kernel/sched/core.c
+inject(
+    "kernel/sched/core.c",
+    r'(\s*if\s*\(\s*!test_and_set_bit\s*\(\s*NOHZ_BALANCE_KICK\s*,\s*nohz_flags\s*\(\s*cpu\s*\)\s*\)\s*\)\s*[^\n]+)',
+    '\n#ifdef CONFIG_NO_HZ_COMMON\\1\n#endif',
+    "fix_nohz_flags"
 )
 
 # 1. fs/exec.c
@@ -137,6 +145,8 @@ echo ">>> 5. Dang cap nhat cau hinh defconfig..."
 CONFIG_FILE="arch/arm64/configs/$DEFCONFIG"
 cat <<EOF >> "$CONFIG_FILE"
 CONFIG_NR_CPUS=8
+CONFIG_NO_HZ_COMMON=y
+CONFIG_NO_HZ_IDLE=y
 CONFIG_KSU=y
 CONFIG_KSU_SUSFS=y
 CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT=y
