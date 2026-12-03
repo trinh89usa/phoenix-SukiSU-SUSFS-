@@ -7,23 +7,30 @@ CLANG_DIR="$WORKDIR/clang"
 AK3_DIR="$WORKDIR/AnyKernel3"
 DEFCONFIG="phoenix_defconfig"
 
-echo ">>> 1. Dang tai source kernel phoenix-r-oss..."
-git clone --depth=1 -b phoenix-r-oss "https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git" "$KERNEL_DIR"
+# Khai bao URL ngay trong Linux bash de tranh loi copy
+P="https"
+GH="$P://github.com"
+GH_RAW="$P://://githubusercontent.com"
+GH_API="$P://api.github.com"
+GL="$P://gitlab.com"
 
-echo ">>> 2. Dang lay link va tai Toolchain Clang moi nhat..."
+echo ">>> 1. Dang tai source kernel phoenix-r-oss..."
+git clone --depth=1 -b phoenix-r-oss "$GH/MiCode/Xiaomi_Kernel_OpenSource.git" "$KERNEL_DIR"
+
+echo ">>> 2. Dang lay link va tai Toolchain Clang..."
 mkdir -p "$CLANG_DIR"
-CLANG_URL=$(curl -s "https://api.github.com/repos/ZyCromerZ/Clang/releases/latest" | grep "browser_download_url" | grep "tar.gz" | head -n 1 | cut -d '"' -f 4)
-echo "Link Clang tim thay: $CLANG_URL"
+CLANG_URL=$(curl -s "$GH_API/repos/ZyCromerZ/Clang/releases/latest" | grep "browser_download_url" | grep "tar.gz" | head -n 1 | cut -d '"' -f 4)
+echo "Link Clang: $CLANG_URL"
 wget -q "$CLANG_URL" -O clang.tar.gz
 tar -xzf clang.tar.gz -C "$CLANG_DIR"
 rm -f clang.tar.gz
 
 echo ">>> 3. Dang tich hop SukiSU-Nova (nhanh builtin)..."
 cd "$KERNEL_DIR"
-curl -LSs "https://://githubusercontent.comSukiSU-Nova/SukiSU-Nova/builtin/kernel/setup.sh" | bash -s builtin
+curl -LSs "$GH_RAW/SukiSU-Nova/SukiSU-Nova/builtin/kernel/setup.sh" | bash -s builtin
 
 echo ">>> 4. Dang tai va ap dung SUSFS 4.14 + Manual Hooks..."
-git clone --depth=1 -b kernel-4.14 "https://://gitlab.comsimonpunk/susfs4ksu.git" "$WORKDIR/susfs4ksu"
+git clone --depth=1 -b kernel-4.14 "$GL/simonpunk/susfs4ksu.git" "$WORKDIR/susfs4ksu"
 cp "$WORKDIR/susfs4ksu/kernel_patches/fs/"* "$KERNEL_DIR/fs/"
 cp "$WORKDIR/susfs4ksu/kernel_patches/include/linux/"* "$KERNEL_DIR/include/linux/"
 patch -p1 --fuzz=3 < "$WORKDIR/susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch" || true
@@ -80,7 +87,7 @@ if [ ! -f "$IMAGE_GZ_DTB" ]; then
     exit 1
 fi
 
-git clone --depth=1 "https://github.com/osm0sis/AnyKernel3.git" "$AK3_DIR"
+git clone --depth=1 "$GH/osm0sis/AnyKernel3.git" "$AK3_DIR"
 cp "$IMAGE_GZ_DTB" "$AK3_DIR/"
 [ -f "$DTBO_IMG" ] && cp "$DTBO_IMG" "$AK3_DIR/"
 
