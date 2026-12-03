@@ -57,7 +57,7 @@ def inject(path, pattern, replacement, label):
         with open(path, 'w', encoding='utf-8') as f:
             f.write(new_content)
 
-# 1. fs/exec.c (gan vao do_execveat_common - luon ton tai tren phoenix-r-oss)
+# 1. fs/exec.c
 inject(
     "fs/exec.c",
     r"(static\s+int\s+do_execveat_common\s*\(\s*int\s+fd\s*,\s*struct\s+filename\s*\*\s*filename\s*,[\s\S]*?\{)",
@@ -76,24 +76,41 @@ ksu_handle_execveat_sucompat(&fd, &filename, NULL, NULL, NULL);
     "do_execveat_common"
 )
 
-# 2. fs/open.c
-inject(
-    "fs/open.c",
-    r"(long\s+do_faccessat\s*\(\s*int\s+dfd\s*,[\s\S]*?unsigned\s+int\s+lookup_flags\s*=\s*LOOKUP_FOLLOW\s*;)",
-    """#ifdef CONFIG_KSU
+# 2. fs/open.c (ho tro ca do_faccessat lan SYSCALL_DEFINE3(faccessat))
+with open("fs/open.c", "r", encoding="utf-8", errors="ignore") as f:
+    open_c = f.read()
+
+if re.search(r"long\s+do_faccessat\s*\(", open_c):
+    inject(
+        "fs/open.c",
+        r"(long\s+do_faccessat\s*\(\s*int\s+dfd\s*,\s*const\s+char\s+__user\s*\*\s*filename\s*,\s*int\s+mode[\s\S]*?\{)",
+        """#ifdef CONFIG_KSU
 extern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode, int *flags);
 #endif
 \\1
 #ifdef CONFIG_KSU
 ksu_handle_faccessat(&dfd, &filename, &mode, NULL);
 #endif""",
-    "do_faccessat"
-)
+        "do_faccessat"
+    )
+else:
+    inject(
+        "fs/open.c",
+        r"(SYSCALL_DEFINE3\s*\(\s*faccessat\s*,\s*int\s*,\s*dfd\s*,\s*const\s+char\s+__user\s*\*\s*,\s*filename\s*,\s*int\s*,\s*mode\s*\)\s*\{)",
+        """#ifdef CONFIG_KSU
+extern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode, int *flags);
+#endif
+\\1
+#ifdef CONFIG_KSU
+ksu_handle_faccessat(&dfd, &filename, &mode, NULL);
+#endif""",
+        "SYSCALL_DEFINE3(faccessat)"
+    )
 
 # 3. fs/read_write.c
 inject(
     "fs/read_write.c",
-    r"(ssize_t\s+vfs_read\s*\(\s*struct\s+file\s*\*\s*file\s*,[\s\S]*?ssize_t\s+ret\s*;)",
+    r"(ssize_t\s+vfs_read\s*\(\s*struct\s+file\s*\*\s*file\s*,\s*char\s+__user\s*\*\s*buf\s*,\s*size_t\s+count\s*,\s*loff_t\s*\*\s*pos\s*\)\s*\{)",
     """#ifdef CONFIG_KSU
 extern bool ksu_vfs_read_hook __read_mostly;
 extern int ksu_handle_vfs_read(struct file **file_ptr, char __user **buf_ptr, size_t *count_ptr, loff_t **pos);
@@ -109,7 +126,7 @@ ksu_handle_vfs_read(&file, &buf, &count, &pos);
 # 4. fs/stat.c
 inject(
     "fs/stat.c",
-    r"(int\s+vfs_statx\s*\(\s*int\s+dfd\s*,[\s\S]*?unsigned\s+int\s+lookup_flags\s*=\s*LOOKUP_FOLLOW\s*\|\s*LOOKUP_AUTOMOUNT\s*;)",
+    r"(int\s+vfs_statx\s*\(\s*int\s+dfd\s*,\s*const\s+char\s+__user\s*\*\s*filename\s*,\s*int\s+flags\s*,[\s\S]*?\{)",
     """#ifdef CONFIG_KSU
 extern int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags);
 #endif
@@ -123,7 +140,7 @@ ksu_handle_stat(&dfd, &filename, &flags);
 # 5. drivers/input/input.c
 inject(
     "drivers/input/input.c",
-    r"(static\s+void\s+input_handle_event\s*\(\s*struct\s+input_dev\s*\*\s*dev\s*,[\s\S]*?int\s+disposition\s*=\s*input_get_disposition\s*\([^;]+;\s*)",
+    r"(static\s+void\s+input_handle_event\s*\(\s*struct\s+input_dev\s*\*\s*dev\s*,\s*unsigned\s+int\s+type\s*,\s*unsigned\s+int\s+code\s*,\s*int\s+value\s*\)\s*\{)",
     """#ifdef CONFIG_KSU
 extern bool ksu_input_hook __read_mostly;
 extern int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code, int *value);
@@ -132,8 +149,7 @@ extern int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code,
 #ifdef CONFIG_KSU
 if (unlikely(ksu_input_hook))
 ksu_handle_input_handle_event(&type, &code, &value);
-#endif
-""",
+#endif""",
     "input_handle_event"
 )
 PYEOF
