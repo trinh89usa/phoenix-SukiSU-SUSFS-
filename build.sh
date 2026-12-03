@@ -135,6 +135,7 @@ echo ">>> Su dung DEFCONFIG: $DEFCONFIG"
 make O=out ARCH=arm64 "$DEFCONFIG"
 
 ./scripts/config --file out/.config \
+    -d MODVERSIONS \
     -e KSU \
     -e KSU_SUSFS \
     -e KSU_SUSFS_HAS_MAGIC_MOUNT \
