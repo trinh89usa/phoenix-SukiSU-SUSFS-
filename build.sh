@@ -10,9 +10,11 @@ DEFCONFIG="phoenix_defconfig"
 echo ">>> 1. Dang tai source kernel phoenix-r-oss..."
 git clone --depth=1 -b phoenix-r-oss "https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git" "$KERNEL_DIR"
 
-echo ">>> 2. Dang tai Toolchain Clang..."
+echo ">>> 2. Dang lay link va tai Toolchain Clang moi nhat..."
 mkdir -p "$CLANG_DIR"
-wget -q "https://github.com/ZyCromerZ/Clang/releases/download/12.0.1-20210725-release/Clang-12.0.1-20210725.tar.gz" -O clang.tar.gz
+CLANG_URL=$(curl -s "https://api.github.com/repos/ZyCromerZ/Clang/releases/latest" | grep "browser_download_url" | grep "tar.gz" | head -n 1 | cut -d '"' -f 4)
+echo "Link Clang tim thay: $CLANG_URL"
+wget -q "$CLANG_URL" -O clang.tar.gz
 tar -xzf clang.tar.gz -C "$CLANG_DIR"
 rm -f clang.tar.gz
 
