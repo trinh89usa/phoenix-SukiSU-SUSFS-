@@ -8,7 +8,6 @@ AK3_DIR="$WORKDIR/AnyKernel3"
 
 P="https"
 GH="$P://github.com"
-GH_RAW="$P://://githubusercontent.com"
 GL="$P://gitlab.com"
 
 echo ">>> 1. Dang tai source kernel phoenix-r-oss..."
@@ -18,9 +17,25 @@ echo ">>> 2. Dang tai Toolchain Proton Clang..."
 git clone --depth=1 "$GH/kdrag0n/proton-clang.git" "$CLANG_DIR"
 rm -f "$CLANG_DIR/bin/as"
 
-echo ">>> 3. Dang tich hop SukiSU-Nova (nhanh builtin)..."
+echo ">>> 3. Dang tich hop truc tiep SukiSU-Nova (nhanh builtin)..."
 cd "$KERNEL_DIR"
-curl -LSs "$GH_RAW/SukiSU-Nova/SukiSU-Nova/builtin/kernel/setup.sh" | bash -s builtin
+git clone --depth=1 -b builtin "$GH/SukiSU-Nova/SukiSU-Nova.git" "$WORKDIR/SukiSU-Nova"
+cp -r "$WORKDIR/SukiSU-Nova/kernel" "$KERNEL_DIR/drivers/kernelsu"
+
+# Dang ky Kconfig va Makefile cho drivers/kernelsu
+if ! grep -q "kernelsu/Kconfig" drivers/Kconfig; then
+    sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
+fi
+if ! grep -q "kernelsu/" drivers/Makefile; then
+    echo 'obj-$(CONFIG_KSU) += kernelsu/' >> drivers/Makefile
+fi
+
+# Lay ma phien ban (version) cua SukiSU-Nova de nhung vao Makefile
+cd "$WORKDIR/SukiSU-Nova"
+KSU_VERSION=$(expr $(git rev-list --count HEAD) + 10200 2>/dev/null || echo 12000)
+echo ">>> KSU_VERSION: $KSU_VERSION"
+cd "$KERNEL_DIR"
+sed -i "s/ccflags-y += -DKSU_VERSION=.*/ccflags-y += -DKSU_VERSION=$KSU_VERSION/" drivers/kernelsu/Makefile || true
 
 echo ">>> 4. Dang tai va ap dung SUSFS 4.14..."
 git clone --depth=1 -b kernel-4.14 "$GL/simonpunk/susfs4ksu.git" "$WORKDIR/susfs4ksu"
@@ -38,6 +53,7 @@ def inject(path, pattern, replacement, label):
     new_content, count = re.subn(pattern, replacement, content, count=1)
     if count == 0:
         print(f"CANH BAO: Khong tim thay diem chen {label} trong {path}")
+        exit(1)
     else:
         print(f"OK: Da gan hook {label} vao {path}")
         with open(path, 'w', encoding='utf-8') as f:
@@ -135,7 +151,9 @@ make O=out ARCH=arm64 "$DEFCONFIG"
 ./scripts/config --file out/.config \
     -d MODVERSIONS \
     -d KPM \
+    -d KSU_WITH_KPROBES \
     -e KSU \
+    -e KSU_MANUAL_HOOK \
     -e KSU_SUSFS \
     -e KSU_SUSFS_HAS_MAGIC_MOUNT \
     -e KSU_SUSFS_SUS_PATH \
@@ -155,6 +173,9 @@ make O=out ARCH=arm64 "$DEFCONFIG"
 
 make O=out ARCH=arm64 olddefconfig
 
+echo ">>> Kiem tra xac nhan co CONFIG_KSU va CONFIG_KSU_SUSFS trong out/.config:"
+grep -E "CONFIG_KSU|CONFIG_KSU_SUSFS" out/.config
+
 echo ">>> 6. Bat dau bien dich Kernel..."
 make -j$(nproc --all) O=out \
     ARCH=arm64 \
@@ -170,7 +191,7 @@ make -j$(nproc --all) O=out \
     OBJDUMP=llvm-objdump \
     STRIP=llvm-strip
 
-echo ">>> 7. Dang dong goi AnyKernel3 (giu nguyen DTB/DTBO zin cua may)..."
+echo ">>> 7. Dang dong goi AnyKernel3..."
 BOOT_DIR="$KERNEL_DIR/out/arch/arm64/boot"
 git clone --depth=1 "$GH/osm0sis/AnyKernel3.git" "$AK3_DIR"
 
@@ -187,6 +208,6 @@ cd "$AK3_DIR"
 sed -i 's/do.devicecheck=1/do.devicecheck=0/g' anykernel.sh
 sed -i 's|BLOCK=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;|BLOCK=/dev/block/bootdevice/by-name/boot;|g' anykernel.sh
 
-ZIP_NAME="SukiSU-SUSFS-Phoenix-MIUI12.5-Fixed-$(date +%Y%m%d-%H%M).zip"
+ZIP_NAME="SukiSU-SUSFS-Phoenix-MIUI12.5-KSUActive-$(date +%Y%m%d-%H%M).zip"
 zip -r9 "$WORKDIR/$ZIP_NAME" * -x .git README.md *placeholder
 echo ">>> HOAN TAT! File flash nam tai: $WORKDIR/$ZIP_NAME"
