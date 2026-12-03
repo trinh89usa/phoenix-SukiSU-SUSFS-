@@ -8,20 +8,20 @@ AK3_DIR="$WORKDIR/AnyKernel3"
 DEFCONFIG="phoenix_defconfig"
 
 echo ">>> 1. Dang tai source kernel phoenix-r-oss..."
-git clone --depth=1 -b phoenix-r-oss https://github.com "$KERNEL_DIR"
+git clone --depth=1 -b phoenix-r-oss "https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git" "$KERNEL_DIR"
 
 echo ">>> 2. Dang tai Toolchain Clang..."
 mkdir -p "$CLANG_DIR"
-wget -q https://github.com -O clang.tar.gz
+wget -q "https://github.com/ZyCromerZ/Clang/releases/download/12.0.1-20210725-release/Clang-12.0.1-20210725.tar.gz" -O clang.tar.gz
 tar -xzf clang.tar.gz -C "$CLANG_DIR"
 rm -f clang.tar.gz
 
 echo ">>> 3. Dang tich hop SukiSU-Nova (nhanh builtin)..."
 cd "$KERNEL_DIR"
-curl -LSs "https://githubusercontent.com" | bash -s builtin
+curl -LSs "https://://githubusercontent.comSukiSU-Nova/SukiSU-Nova/builtin/kernel/setup.sh" | bash -s builtin
 
 echo ">>> 4. Dang tai va ap dung SUSFS 4.14 + Manual Hooks..."
-git clone --depth=1 -b kernel-4.14 https://gitlab.com "$WORKDIR/susfs4ksu"
+git clone --depth=1 -b kernel-4.14 "https://://gitlab.comsimonpunk/susfs4ksu.git" "$WORKDIR/susfs4ksu"
 cp "$WORKDIR/susfs4ksu/kernel_patches/fs/"* "$KERNEL_DIR/fs/"
 cp "$WORKDIR/susfs4ksu/kernel_patches/include/linux/"* "$KERNEL_DIR/include/linux/"
 patch -p1 --fuzz=3 < "$WORKDIR/susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch" || true
@@ -78,7 +78,7 @@ if [ ! -f "$IMAGE_GZ_DTB" ]; then
     exit 1
 fi
 
-git clone --depth=1 https://github.com "$AK3_DIR"
+git clone --depth=1 "https://github.com/osm0sis/AnyKernel3.git" "$AK3_DIR"
 cp "$IMAGE_GZ_DTB" "$AK3_DIR/"
 [ -f "$DTBO_IMG" ] && cp "$DTBO_IMG" "$AK3_DIR/"
 
