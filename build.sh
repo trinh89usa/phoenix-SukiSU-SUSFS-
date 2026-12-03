@@ -130,12 +130,11 @@ if [ -z "$FOUND_CFG" ]; then
 fi
 
 DEFCONFIG="${FOUND_CFG#arch/arm64/configs/}"
-echo ">>> Su dung DEFCONFIG: $DEFCONFIG"
-
 make O=out ARCH=arm64 "$DEFCONFIG"
 
 ./scripts/config --file out/.config \
     -d MODVERSIONS \
+    -d KPM \
     -e KSU \
     -e KSU_SUSFS \
     -e KSU_SUSFS_HAS_MAGIC_MOUNT \
@@ -151,7 +150,6 @@ make O=out ARCH=arm64 "$DEFCONFIG"
     -e KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS \
     -e KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
     -e KSU_SUSFS_OPEN_REDIRECT \
-    -e KPM \
     -e KALLSYMS \
     -e KALLSYMS_ALL
 
@@ -172,31 +170,23 @@ make -j$(nproc --all) O=out \
     OBJDUMP=llvm-objdump \
     STRIP=llvm-strip
 
-echo ">>> 7. Dang dong goi AnyKernel3..."
+echo ">>> 7. Dang dong goi AnyKernel3 (giu nguyen DTB/DTBO zin cua may)..."
 BOOT_DIR="$KERNEL_DIR/out/arch/arm64/boot"
-ls -la "$BOOT_DIR"
-
 git clone --depth=1 "$GH/osm0sis/AnyKernel3.git" "$AK3_DIR"
 
-if [ -f "$BOOT_DIR/Image.gz-dtb" ]; then
-    cp "$BOOT_DIR/Image.gz-dtb" "$AK3_DIR/"
-elif [ -f "$BOOT_DIR/Image.gz" ]; then
+if [ -f "$BOOT_DIR/Image.gz" ]; then
     cp "$BOOT_DIR/Image.gz" "$AK3_DIR/"
-    find "$BOOT_DIR/dts" -name "*.dtb" -exec cat {} + > "$AK3_DIR/dtb" 2>/dev/null || true
-    [ ! -s "$AK3_DIR/dtb" ] && rm -f "$AK3_DIR/dtb"
 elif [ -f "$BOOT_DIR/Image" ]; then
     cp "$BOOT_DIR/Image" "$AK3_DIR/"
 else
-    echo "LOI: Khong tim thay file anh kernel nao trong $BOOT_DIR!"
+    echo "LOI: Khong tim thay Image.gz!"
     exit 1
 fi
-
-[ -f "$BOOT_DIR/dtbo.img" ] && cp "$BOOT_DIR/dtbo.img" "$AK3_DIR/"
 
 cd "$AK3_DIR"
 sed -i 's/do.devicecheck=1/do.devicecheck=0/g' anykernel.sh
 sed -i 's|BLOCK=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;|BLOCK=/dev/block/bootdevice/by-name/boot;|g' anykernel.sh
 
-ZIP_NAME="SukiSU-SUSFS-Phoenix-MIUI12.5-$(date +%Y%m%d-%H%M).zip"
+ZIP_NAME="SukiSU-SUSFS-Phoenix-MIUI12.5-Fixed-$(date +%Y%m%d-%H%M).zip"
 zip -r9 "$WORKDIR/$ZIP_NAME" * -x .git README.md *placeholder
 echo ">>> HOAN TAT! File flash nam tai: $WORKDIR/$ZIP_NAME"
