@@ -173,17 +173,25 @@ make -j$(nproc --all) O=out \
     STRIP=llvm-strip
 
 echo ">>> 7. Dang dong goi AnyKernel3..."
-IMAGE_GZ_DTB="$KERNEL_DIR/out/arch/arm64/boot/Image.gz-dtb"
-DTBO_IMG="$KERNEL_DIR/out/arch/arm64/boot/dtbo.img"
+BOOT_DIR="$KERNEL_DIR/out/arch/arm64/boot"
+ls -la "$BOOT_DIR"
 
-if [ ! -f "$IMAGE_GZ_DTB" ]; then
-    echo "LOI: Bien dich that bai, khong tim thay Image.gz-dtb!"
+git clone --depth=1 "$GH/osm0sis/AnyKernel3.git" "$AK3_DIR"
+
+if [ -f "$BOOT_DIR/Image.gz-dtb" ]; then
+    cp "$BOOT_DIR/Image.gz-dtb" "$AK3_DIR/"
+elif [ -f "$BOOT_DIR/Image.gz" ]; then
+    cp "$BOOT_DIR/Image.gz" "$AK3_DIR/"
+    find "$BOOT_DIR/dts" -name "*.dtb" -exec cat {} + > "$AK3_DIR/dtb" 2>/dev/null || true
+    [ ! -s "$AK3_DIR/dtb" ] && rm -f "$AK3_DIR/dtb"
+elif [ -f "$BOOT_DIR/Image" ]; then
+    cp "$BOOT_DIR/Image" "$AK3_DIR/"
+else
+    echo "LOI: Khong tim thay file anh kernel nao trong $BOOT_DIR!"
     exit 1
 fi
 
-git clone --depth=1 "$GH/osm0sis/AnyKernel3.git" "$AK3_DIR"
-cp "$IMAGE_GZ_DTB" "$AK3_DIR/"
-[ -f "$DTBO_IMG" ] && cp "$DTBO_IMG" "$AK3_DIR/"
+[ -f "$BOOT_DIR/dtbo.img" ] && cp "$BOOT_DIR/dtbo.img" "$AK3_DIR/"
 
 cd "$AK3_DIR"
 sed -i 's/do.devicecheck=1/do.devicecheck=0/g' anykernel.sh
