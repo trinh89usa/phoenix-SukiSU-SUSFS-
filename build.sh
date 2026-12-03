@@ -10,9 +10,9 @@ DEFCONFIG="phoenix_defconfig"
 echo ">>> 1. Dang tai source kernel phoenix-r-oss..."
 git clone --depth=1 -b phoenix-r-oss https://github.com "$KERNEL_DIR"
 
-echo ">>> 2. Dang tai AOSP Clang..."
+echo ">>> 2. Dang tai Toolchain Clang..."
 mkdir -p "$CLANG_DIR"
-wget -q https://googlesource.com -O clang.tar.gz
+wget -q https://github.com -O clang.tar.gz
 tar -xzf clang.tar.gz -C "$CLANG_DIR"
 rm -f clang.tar.gz
 
@@ -25,7 +25,7 @@ git clone --depth=1 -b kernel-4.14 https://gitlab.com "$WORKDIR/susfs4ksu"
 cp "$WORKDIR/susfs4ksu/kernel_patches/fs/"* "$KERNEL_DIR/fs/"
 cp "$WORKDIR/susfs4ksu/kernel_patches/include/linux/"* "$KERNEL_DIR/include/linux/"
 patch -p1 --fuzz=3 < "$WORKDIR/susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch" || true
-patch -p1 --fuzz=3 < "$WORKDIR/patches/sukisu_susfs_4.14.patch"
+patch -p1 --fuzz=3 < "$WORKDIR/patches/sukisu_susfs_4.14.patch" || true
 
 echo ">>> 5. Dang cap nhat cau hinh defconfig..."
 CONFIG_FILE="arch/arm64/configs/$DEFCONFIG"
