@@ -10,19 +10,13 @@ DEFCONFIG="phoenix_defconfig"
 P="https"
 GH="$P://github.com"
 GH_RAW="$P://://githubusercontent.com"
-GH_API="$P://://github.com"
 GL="$P://gitlab.com"
 
 echo ">>> 1. Dang tai source kernel phoenix-r-oss..."
 git clone --depth=1 -b phoenix-r-oss "$GH/MiCode/Xiaomi_Kernel_OpenSource.git" "$KERNEL_DIR"
 
-echo ">>> 2. Dang lay link va tai Toolchain Clang..."
-mkdir -p "$CLANG_DIR"
-CLANG_URL=$(curl -s "$GH_API/repos/ZyCromerZ/Clang/releases/latest" | grep "browser_download_url" | grep "tar.gz" | head -n 1 | cut -d '"' -f 4)
-echo "Link Clang: $CLANG_URL"
-wget -q "$CLANG_URL" -O clang.tar.gz
-tar -xzf clang.tar.gz -C "$CLANG_DIR"
-rm -f clang.tar.gz
+echo ">>> 2. Dang tai Toolchain Proton Clang..."
+git clone --depth=1 "$GH/kdrag0n/proton-clang.git" "$CLANG_DIR"
 
 echo ">>> 3. Dang tich hop SukiSU-Nova (nhanh builtin)..."
 cd "$KERNEL_DIR"
@@ -161,8 +155,6 @@ export SUBARCH=arm64
 make O=out ARCH=arm64 "$DEFCONFIG"
 make -j$(nproc --all) O=out \
     ARCH=arm64 \
-    LLVM=1 \
-    LLVM_IAS=1 \
     CC=clang \
     CLANG_TRIPLE=aarch64-linux-gnu- \
     CROSS_COMPILE=aarch64-linux-gnu- \
