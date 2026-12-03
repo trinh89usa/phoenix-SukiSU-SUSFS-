@@ -17,7 +17,6 @@ git clone --depth=1 -b phoenix-r-oss "$GH/MiCode/Xiaomi_Kernel_OpenSource.git" "
 
 echo ">>> 2. Dang tai Toolchain Proton Clang..."
 git clone --depth=1 "$GH/kdrag0n/proton-clang.git" "$CLANG_DIR"
-# Vo hieu hoa file as x86 trong clang/bin de Clang dung integrated-as hoac aarch64-linux-gnu-as
 rm -f "$CLANG_DIR/bin/as"
 
 echo ">>> 3. Dang tich hop SukiSU-Nova (nhanh builtin)..."
@@ -30,7 +29,7 @@ cp "$WORKDIR/susfs4ksu/kernel_patches/fs/"* "$KERNEL_DIR/fs/"
 cp "$WORKDIR/susfs4ksu/kernel_patches/include/linux/"* "$KERNEL_DIR/include/linux/"
 patch -p1 --fuzz=3 < "$WORKDIR/susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch" || true
 
-echo ">>> 4b. Dang gan Manual Hooks cho SukiSU bang Python..."
+echo ">>> 4b. Dang gan Manual Hooks cho SukiSU va fix NR_CPUS bang Python..."
 python3 - << 'PYEOF'
 import re
 
@@ -41,10 +40,19 @@ def inject(path, pattern, replacement, label):
     if count == 0:
         print(f"CANH BAO: Khong tim thay diem chen {label} trong {path}")
     else:
-        print(f"OK: Da gan hook {label} vao {path}")
+        print(f"OK: Da xu ly {label} trong {path}")
         with open(path, 'w', encoding='utf-8') as f:
             f.write(new_content)
 
+# Fix loi Unsupported NR_CPUS for lb tracepoint trong include/trace/events/sched.h
+inject(
+    "include/trace/events/sched.h",
+    r'#error\s+"Unsupported NR_CPUS for lb tracepoint\."',
+    '// #error "Unsupported NR_CPUS for lb tracepoint."',
+    "fix_nr_cpus"
+)
+
+# 1. fs/exec.c
 inject(
     "fs/exec.c",
     r"(int\s+do_execve\s*\(\s*struct\s+filename\s*\*\s*filename\s*,[\s\S]*?int\s+flags\s*=\s*0\s*;)",
@@ -63,6 +71,7 @@ ksu_handle_execveat_sucompat((int *)AT_FDCWD, &filename, NULL, NULL, NULL);
     "do_execve"
 )
 
+# 2. fs/open.c
 inject(
     "fs/open.c",
     r"(long\s+do_faccessat\s*\(\s*int\s+dfd\s*,[\s\S]*?unsigned\s+int\s+lookup_flags\s*=\s*LOOKUP_FOLLOW\s*;)",
@@ -76,6 +85,7 @@ ksu_handle_faccessat(&dfd, &filename, &mode, NULL);
     "do_faccessat"
 )
 
+# 3. fs/read_write.c
 inject(
     "fs/read_write.c",
     r"(ssize_t\s+vfs_read\s*\(\s*struct\s+file\s*\*\s*file\s*,[\s\S]*?ssize_t\s+ret\s*;)",
@@ -91,6 +101,7 @@ ksu_handle_vfs_read(&file, &buf, &count, &pos);
     "vfs_read"
 )
 
+# 4. fs/stat.c
 inject(
     "fs/stat.c",
     r"(int\s+vfs_statx\s*\(\s*int\s+dfd\s*,[\s\S]*?unsigned\s+int\s+lookup_flags\s*=\s*LOOKUP_FOLLOW\s*\|\s*LOOKUP_AUTOMOUNT\s*;)",
@@ -104,6 +115,7 @@ ksu_handle_stat(&dfd, &filename, &flags);
     "vfs_statx"
 )
 
+# 5. drivers/input/input.c
 inject(
     "drivers/input/input.c",
     r"(static\s+void\s+input_handle_event\s*\(\s*struct\s+input_dev\s*\*\s*dev\s*,[\s\S]*?int\s+disposition\s*=\s*input_get_disposition\s*\([^;]+;\s*)",
@@ -124,6 +136,7 @@ PYEOF
 echo ">>> 5. Dang cap nhat cau hinh defconfig..."
 CONFIG_FILE="arch/arm64/configs/$DEFCONFIG"
 cat <<EOF >> "$CONFIG_FILE"
+CONFIG_NR_CPUS=8
 CONFIG_KSU=y
 CONFIG_KSU_SUSFS=y
 CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT=y
