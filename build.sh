@@ -124,9 +124,6 @@ export PATH="$CLANG_DIR/bin:$PATH"
 export ARCH=arm64
 export SUBARCH=arm64
 
-echo "Danh sach defconfig tim thay:"
-find arch/arm64/configs -type f | grep -iE "phoenix|sm7150" || true
-
 FOUND_CFG=$(find arch/arm64/configs -type f -name "*phoenix*defconfig*" | sort | head -n 1)
 if [ -z "$FOUND_CFG" ]; then
     FOUND_CFG=$(find arch/arm64/configs -type f -name "*sm7150*perf*defconfig*" | sort | head -n 1)
@@ -168,7 +165,7 @@ make -j$(nproc --all) O=out \
     CROSS_COMPILE=aarch64-linux-gnu- \
     CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
     LD=ld.lld \
-    AR=llvm-ar \
+    AR=aarch64-linux-gnu-ar \
     NM=llvm-nm \
     OBJCOPY=llvm-objcopy \
     OBJDUMP=llvm-objdump \
