@@ -43,7 +43,6 @@ def inject(path, pattern, replacement, label):
         with open(path, 'w', encoding='utf-8') as f:
             f.write(new_content)
 
-# 1. fs/exec.c
 inject(
     "fs/exec.c",
     r"(int\s+do_execve\s*\(\s*struct\s+filename\s*\*\s*filename\s*,[\s\S]*?int\s+flags\s*=\s*0\s*;)",
@@ -62,7 +61,6 @@ ksu_handle_execveat_sucompat((int *)AT_FDCWD, &filename, NULL, NULL, NULL);
     "do_execve"
 )
 
-# 2. fs/open.c
 inject(
     "fs/open.c",
     r"(long\s+do_faccessat\s*\(\s*int\s+dfd\s*,[\s\S]*?unsigned\s+int\s+lookup_flags\s*=\s*LOOKUP_FOLLOW\s*;)",
@@ -76,7 +74,6 @@ ksu_handle_faccessat(&dfd, &filename, &mode, NULL);
     "do_faccessat"
 )
 
-# 3. fs/read_write.c
 inject(
     "fs/read_write.c",
     r"(ssize_t\s+vfs_read\s*\(\s*struct\s+file\s*\*\s*file\s*,[\s\S]*?ssize_t\s+ret\s*;)",
@@ -92,7 +89,6 @@ ksu_handle_vfs_read(&file, &buf, &count, &pos);
     "vfs_read"
 )
 
-# 4. fs/stat.c
 inject(
     "fs/stat.c",
     r"(int\s+vfs_statx\s*\(\s*int\s+dfd\s*,[\s\S]*?unsigned\s+int\s+lookup_flags\s*=\s*LOOKUP_FOLLOW\s*\|\s*LOOKUP_AUTOMOUNT\s*;)",
@@ -106,7 +102,6 @@ ksu_handle_stat(&dfd, &filename, &flags);
     "vfs_statx"
 )
 
-# 5. drivers/input/input.c
 inject(
     "drivers/input/input.c",
     r"(static\s+void\s+input_handle_event\s*\(\s*struct\s+input_dev\s*\*\s*dev\s*,[\s\S]*?int\s+disposition\s*=\s*input_get_disposition\s*\([^;]+;\s*)",
@@ -155,6 +150,8 @@ export SUBARCH=arm64
 make O=out ARCH=arm64 "$DEFCONFIG"
 make -j$(nproc --all) O=out \
     ARCH=arm64 \
+    LLVM=1 \
+    LLVM_IAS=1 \
     CC=clang \
     CLANG_TRIPLE=aarch64-linux-gnu- \
     CROSS_COMPILE=aarch64-linux-gnu- \
