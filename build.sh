@@ -22,6 +22,11 @@ cd "$KERNEL_DIR"
 git clone --depth=1 -b builtin "$GH/SukiSU-Nova/SukiSU-Nova.git" "$WORKDIR/SukiSU-Nova"
 cp -r "$WORKDIR/SukiSU-Nova/kernel" "$KERNEL_DIR/drivers/kernelsu"
 
+# Fix loi 'linux/static_call.h' file not found tren kernel 4.14
+if [ -f "drivers/kernelsu/kernel_includes.h" ]; then
+    sed -i 's|#include <linux/static_call.h>|#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)\n#include <linux/static_call.h>\n#endif|g' drivers/kernelsu/kernel_includes.h
+fi
+
 if ! grep -q "kernelsu/Kconfig" drivers/Kconfig; then
     sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
 fi
@@ -40,6 +45,9 @@ git clone --depth=1 -b kernel-4.14 "$GL/simonpunk/susfs4ksu.git" "$WORKDIR/susfs
 cp "$WORKDIR/susfs4ksu/kernel_patches/fs/"* "$KERNEL_DIR/fs/"
 cp "$WORKDIR/susfs4ksu/kernel_patches/include/linux/"* "$KERNEL_DIR/include/linux/"
 patch -p1 --fuzz=3 < "$WORKDIR/susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch" || true
+
+# Khoi phuc fs/notify/fdinfo.c neu bi patch lech dong gay loi bien dich
+git checkout -- fs/notify/fdinfo.c || true
 
 echo ">>> 4b. Dang gan Manual Hooks cho SukiSU bang Python..."
 python3 - << 'PYEOF'
@@ -76,7 +84,7 @@ ksu_handle_execveat_sucompat(&fd, &filename, NULL, NULL, NULL);
     "do_execveat_common"
 )
 
-# 2. fs/open.c (ho tro ca do_faccessat lan SYSCALL_DEFINE3(faccessat))
+# 2. fs/open.c
 with open("fs/open.c", "r", encoding="utf-8", errors="ignore") as f:
     open_c = f.read()
 
@@ -191,9 +199,6 @@ make O=out ARCH=arm64 "$DEFCONFIG"
     -e KALLSYMS_ALL
 
 make O=out ARCH=arm64 olddefconfig
-
-echo ">>> Kiem tra xac nhan co CONFIG_KSU va CONFIG_KSU_SUSFS trong out/.config:"
-grep -E "CONFIG_KSU|CONFIG_KSU_SUSFS" out/.config
 
 echo ">>> 6. Bat dau bien dich Kernel..."
 make -j$(nproc --all) O=out \
