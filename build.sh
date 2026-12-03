@@ -5,7 +5,6 @@ WORKDIR=$(pwd)
 KERNEL_DIR="$WORKDIR/kernel"
 CLANG_DIR="$WORKDIR/clang"
 AK3_DIR="$WORKDIR/AnyKernel3"
-DEFCONFIG="phoenix_defconfig"
 
 P="https"
 GH="$P://github.com"
@@ -120,15 +119,21 @@ ksu_handle_input_handle_event(&type, &code, &value);
 )
 PYEOF
 
-echo ">>> 5. Nap defconfig goc va bat co SukiSU/SUSFS bang scripts/config..."
+echo ">>> 5. Tim va nap defconfig chuan cua POCO X2..."
 export PATH="$CLANG_DIR/bin:$PATH"
 export ARCH=arm64
 export SUBARCH=arm64
 
-# Kiem tra xem phoenix_defconfig nam o dau (arch/arm64/configs/ hoac vendor/)
-if [ -f "arch/arm64/configs/vendor/phoenix_defconfig" ]; then
-    DEFCONFIG="vendor/phoenix_defconfig"
+echo "Danh sach defconfig tim thay:"
+find arch/arm64/configs -type f | grep -iE "phoenix|sm7150" || true
+
+FOUND_CFG=$(find arch/arm64/configs -type f -name "*phoenix*defconfig*" | sort | head -n 1)
+if [ -z "$FOUND_CFG" ]; then
+    FOUND_CFG=$(find arch/arm64/configs -type f -name "*sm7150*perf*defconfig*" | sort | head -n 1)
 fi
+
+DEFCONFIG="${FOUND_CFG#arch/arm64/configs/}"
+echo ">>> Su dung DEFCONFIG: $DEFCONFIG"
 
 make O=out ARCH=arm64 "$DEFCONFIG"
 
