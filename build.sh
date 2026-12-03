@@ -22,7 +22,6 @@ cd "$KERNEL_DIR"
 git clone --depth=1 -b builtin "$GH/SukiSU-Nova/SukiSU-Nova.git" "$WORKDIR/SukiSU-Nova"
 cp -r "$WORKDIR/SukiSU-Nova/kernel" "$KERNEL_DIR/drivers/kernelsu"
 
-# Dang ky Kconfig va Makefile cho drivers/kernelsu
 if ! grep -q "kernelsu/Kconfig" drivers/Kconfig; then
     sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
 fi
@@ -30,7 +29,6 @@ if ! grep -q "kernelsu/" drivers/Makefile; then
     echo 'obj-$(CONFIG_KSU) += kernelsu/' >> drivers/Makefile
 fi
 
-# Lay ma phien ban (version) cua SukiSU-Nova de nhung vao Makefile
 cd "$WORKDIR/SukiSU-Nova"
 KSU_VERSION=$(expr $(git rev-list --count HEAD) + 10200 2>/dev/null || echo 12000)
 echo ">>> KSU_VERSION: $KSU_VERSION"
@@ -59,9 +57,10 @@ def inject(path, pattern, replacement, label):
         with open(path, 'w', encoding='utf-8') as f:
             f.write(new_content)
 
+# 1. fs/exec.c (gan vao do_execveat_common - luon ton tai tren phoenix-r-oss)
 inject(
     "fs/exec.c",
-    r"(int\s+do_execve\s*\(\s*struct\s+filename\s*\*\s*filename\s*,[\s\S]*?int\s+flags\s*=\s*0\s*;)",
+    r"(static\s+int\s+do_execveat_common\s*\(\s*int\s+fd\s*,\s*struct\s+filename\s*\*\s*filename\s*,[\s\S]*?\{)",
     """#ifdef CONFIG_KSU
 extern bool ksu_execveat_hook __read_mostly;
 extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags);
@@ -70,13 +69,14 @@ extern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
 \\1
 #ifdef CONFIG_KSU
 if (unlikely(ksu_execveat_hook))
-ksu_handle_execveat((int *)AT_FDCWD, &filename, &argv, &envp, &flags);
+ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
 else
-ksu_handle_execveat_sucompat((int *)AT_FDCWD, &filename, NULL, NULL, NULL);
+ksu_handle_execveat_sucompat(&fd, &filename, NULL, NULL, NULL);
 #endif""",
-    "do_execve"
+    "do_execveat_common"
 )
 
+# 2. fs/open.c
 inject(
     "fs/open.c",
     r"(long\s+do_faccessat\s*\(\s*int\s+dfd\s*,[\s\S]*?unsigned\s+int\s+lookup_flags\s*=\s*LOOKUP_FOLLOW\s*;)",
@@ -90,6 +90,7 @@ ksu_handle_faccessat(&dfd, &filename, &mode, NULL);
     "do_faccessat"
 )
 
+# 3. fs/read_write.c
 inject(
     "fs/read_write.c",
     r"(ssize_t\s+vfs_read\s*\(\s*struct\s+file\s*\*\s*file\s*,[\s\S]*?ssize_t\s+ret\s*;)",
@@ -105,6 +106,7 @@ ksu_handle_vfs_read(&file, &buf, &count, &pos);
     "vfs_read"
 )
 
+# 4. fs/stat.c
 inject(
     "fs/stat.c",
     r"(int\s+vfs_statx\s*\(\s*int\s+dfd\s*,[\s\S]*?unsigned\s+int\s+lookup_flags\s*=\s*LOOKUP_FOLLOW\s*\|\s*LOOKUP_AUTOMOUNT\s*;)",
@@ -118,6 +120,7 @@ ksu_handle_stat(&dfd, &filename, &flags);
     "vfs_statx"
 )
 
+# 5. drivers/input/input.c
 inject(
     "drivers/input/input.c",
     r"(static\s+void\s+input_handle_event\s*\(\s*struct\s+input_dev\s*\*\s*dev\s*,[\s\S]*?int\s+disposition\s*=\s*input_get_disposition\s*\([^;]+;\s*)",
