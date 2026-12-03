@@ -10,7 +10,7 @@ DEFCONFIG="phoenix_defconfig"
 P="https"
 GH="$P://github.com"
 GH_RAW="$P://://githubusercontent.com"
-GH_API="$P://api.github.com"
+GH_API="$P://://github.com"
 GL="$P://gitlab.com"
 
 echo ">>> 1. Dang tai source kernel phoenix-r-oss..."
@@ -28,12 +28,107 @@ echo ">>> 3. Dang tich hop SukiSU-Nova (nhanh builtin)..."
 cd "$KERNEL_DIR"
 curl -LSs "$GH_RAW/SukiSU-Nova/SukiSU-Nova/builtin/kernel/setup.sh" | bash -s builtin
 
-echo ">>> 4. Dang tai va ap dung SUSFS 4.14 + Manual Hooks..."
+echo ">>> 4. Dang tai va ap dung SUSFS 4.14..."
 git clone --depth=1 -b kernel-4.14 "$GL/simonpunk/susfs4ksu.git" "$WORKDIR/susfs4ksu"
 cp "$WORKDIR/susfs4ksu/kernel_patches/fs/"* "$KERNEL_DIR/fs/"
 cp "$WORKDIR/susfs4ksu/kernel_patches/include/linux/"* "$KERNEL_DIR/include/linux/"
 patch -p1 --fuzz=3 < "$WORKDIR/susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch" || true
-patch -p1 --fuzz=3 < "$WORKDIR/patches/sukisu_susfs_4.14.patch"
+
+echo ">>> 4b. Dang gan Manual Hooks cho SukiSU bang Python..."
+python3 - << 'PYEOF'
+import re
+
+def inject(path, pattern, replacement, label):
+    with open(path, 'r', encoding='utf-8', errors='ignore') as f:
+        content = f.read()
+    new_content, count = re.subn(pattern, replacement, content, count=1)
+    if count == 0:
+        print(f"CANH BAO: Khong tim thay diem chen {label} trong {path}")
+    else:
+        print(f"OK: Da gan hook {label} vao {path}")
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(new_content)
+
+# 1. fs/exec.c
+inject(
+    "fs/exec.c",
+    r"(int\s+do_execve\s*\(\s*struct\s+filename\s*\*\s*filename\s*,[\s\S]*?int\s+flags\s*=\s*0\s*;)",
+    """#ifdef CONFIG_KSU
+extern bool ksu_execveat_hook __read_mostly;
+extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags);
+extern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags);
+#endif
+\\1
+#ifdef CONFIG_KSU
+if (unlikely(ksu_execveat_hook))
+ksu_handle_execveat((int *)AT_FDCWD, &filename, &argv, &envp, &flags);
+else
+ksu_handle_execveat_sucompat((int *)AT_FDCWD, &filename, NULL, NULL, NULL);
+#endif""",
+    "do_execve"
+)
+
+# 2. fs/open.c
+inject(
+    "fs/open.c",
+    r"(long\s+do_faccessat\s*\(\s*int\s+dfd\s*,[\s\S]*?unsigned\s+int\s+lookup_flags\s*=\s*LOOKUP_FOLLOW\s*;)",
+    """#ifdef CONFIG_KSU
+extern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode, int *flags);
+#endif
+\\1
+#ifdef CONFIG_KSU
+ksu_handle_faccessat(&dfd, &filename, &mode, NULL);
+#endif""",
+    "do_faccessat"
+)
+
+# 3. fs/read_write.c
+inject(
+    "fs/read_write.c",
+    r"(ssize_t\s+vfs_read\s*\(\s*struct\s+file\s*\*\s*file\s*,[\s\S]*?ssize_t\s+ret\s*;)",
+    """#ifdef CONFIG_KSU
+extern bool ksu_vfs_read_hook __read_mostly;
+extern int ksu_handle_vfs_read(struct file **file_ptr, char __user **buf_ptr, size_t *count_ptr, loff_t **pos);
+#endif
+\\1
+#ifdef CONFIG_KSU
+if (unlikely(ksu_vfs_read_hook))
+ksu_handle_vfs_read(&file, &buf, &count, &pos);
+#endif""",
+    "vfs_read"
+)
+
+# 4. fs/stat.c
+inject(
+    "fs/stat.c",
+    r"(int\s+vfs_statx\s*\(\s*int\s+dfd\s*,[\s\S]*?unsigned\s+int\s+lookup_flags\s*=\s*LOOKUP_FOLLOW\s*\|\s*LOOKUP_AUTOMOUNT\s*;)",
+    """#ifdef CONFIG_KSU
+extern int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags);
+#endif
+\\1
+#ifdef CONFIG_KSU
+ksu_handle_stat(&dfd, &filename, &flags);
+#endif""",
+    "vfs_statx"
+)
+
+# 5. drivers/input/input.c
+inject(
+    "drivers/input/input.c",
+    r"(static\s+void\s+input_handle_event\s*\(\s*struct\s+input_dev\s*\*\s*dev\s*,[\s\S]*?int\s+disposition\s*=\s*input_get_disposition\s*\([^;]+;\s*)",
+    """#ifdef CONFIG_KSU
+extern bool ksu_input_hook __read_mostly;
+extern int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code, int *value);
+#endif
+\\1
+#ifdef CONFIG_KSU
+if (unlikely(ksu_input_hook))
+ksu_handle_input_handle_event(&type, &code, &value);
+#endif
+""",
+    "input_handle_event"
+)
+PYEOF
 
 echo ">>> 5. Dang cap nhat cau hinh defconfig..."
 CONFIG_FILE="arch/arm64/configs/$DEFCONFIG"
